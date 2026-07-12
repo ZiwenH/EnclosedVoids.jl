@@ -185,85 +185,88 @@ get_algebraic_operator(F::Filter) = F.ns
 
 # Indicator function and its adjoint, section 3 of the paper
 function set_indicator_function_spaces(Ω, ρh)
-    ϕ_reffe = ReferenceFE(lagrangian, Float64, 1)
-    Vϕ = TestFESpace(Ω, ϕ_reffe, dirichlet_tags="boundary")
-    dirichlet_values = get_free_dof_values(ρh)[Vϕ.metadata.dirichlet_dof_to_node]
-    Uϕ = TrialFESpace(dirichlet_values, Vϕ)
-    return Vϕ, Uϕ
+    φ_reffe = ReferenceFE(lagrangian, Float64, 1)
+    Vφ = TestFESpace(Ω, φ_reffe, dirichlet_tags="boundary")
+    dirichlet_values = get_free_dof_values(ρh)[Vφ.metadata.dirichlet_dof_to_node]
+    Uφ = TrialFESpace(dirichlet_values, Vφ)
+    return Vφ, Uφ
 end
 
 function set_adjoint_spaces(Ω)
-    λϕ_reffe = ReferenceFE(lagrangian, Float64, 1)
-    Vλϕ = TestFESpace(Ω, λϕ_reffe, dirichlet_tags="boundary")
-    Uλϕ = TrialFESpace(Vλϕ,0.0)
-    return Vλϕ, Uλϕ
+    λφ_reffe = ReferenceFE(lagrangian, Float64, 1)
+    Vλφ = TestFESpace(Ω, λφ_reffe, dirichlet_tags="boundary")
+    Uλφ = TrialFESpace(Vλφ,0.0)
+    return Vλφ, Uλφ
 end
 
-function indicator_function(Vϕ, Uϕ, dΩ, ρh, p::Int, ε::Float64, ε1::Float64, ε2::Float64)
+function indicator_function(Vφ, Uφ, dΩ, ρh, p::Int, ε::Float64, ε1::Float64, ε2::Float64)
     k(ρ) = (1 - ε) * (1.0 - ρ)^p + ε
     m(ρ) = ρ^p
     f(ρ) = m(ρ)
 
-    aᵥ(ϕ,ψ) = ∫(
-        k ∘ (ρh) * (∇(ψ) ⋅ ∇(ϕ)) -
-        k ∘ (ρh) * (1 - ε1) * (∇(ρh) ⋅ ∇(ψ)) ⋅ (∇(ρh) ⋅ ∇(ϕ)) / (ε2 + ∇(ρh) ⋅ ∇(ρh))
-    )dΩ + lump(∫((m ∘ (ρh)) * (ψ * ϕ))dΩ)
+    aᵥ(φ,ψ) = ∫(
+        k ∘ (ρh) * (∇(ψ) ⋅ ∇(φ)) -
+        k ∘ (ρh) * (1 - ε1) * (∇(ρh) ⋅ ∇(ψ)) ⋅ (∇(ρh) ⋅ ∇(φ)) / (ε2 + ∇(ρh) ⋅ ∇(ρh))
+    )dΩ + lump(∫((m ∘ (ρh)) * (ψ * φ))dΩ)
 
     lᵥ(ψ) = ∫(ψ * (f ∘ (ρh))) * dΩ
 
-    op = AffineFEOperator(aᵥ, lᵥ, Uϕ, Vϕ)
-    ϕh = solve(op)
-    return ϕh
+    op = AffineFEOperator(aᵥ, lᵥ, Uφ, Vφ)
+    φh = solve(op)
+    return φh
 end
 
-function adjoint(Vλϕ, Uλϕ, dΩ, ρh, p::Int, q::Int, ε::Float64, ε1::Float64, ε2::Float64)
+# Here the adjoint variable λφ corresponds to \phi in the paper. We use this symbol because \phi and 
+# \varphi are not distinguishable in some editors. Note that the operator is self-adjoint, but
+# boundary conditions (included in the space Uλφ) are different from those of φ (included in Uφ).
+function adjoint(Vλφ, Uλφ, dΩ, ρh, p::Int, q::Int, ε::Float64, ε1::Float64, ε2::Float64)
     k(ρ) = (1 - ε) * (1.0 - ρ)^p + ε
     m(ρ) = ρ^p
     dF(ρ) = (-1) * q * (1 - ρ)^(q - 1)
 
-    aᵥ(ψ, φ) = ∫(
-        k ∘ (ρh) * (∇(φ) ⋅ ∇(ψ)) -
-        k ∘ (ρh) * (1 - ε1) * (∇(ρh) ⋅ ∇(φ)) ⋅ (∇(ρh) ⋅ ∇(ψ)) / (ε2 + ∇(ρh) ⋅ ∇(ρh))
-    )dΩ + lump(∫((m ∘ (ρh)) * (φ * ψ))dΩ)
+    aᵥ(λφ, ψ) = ∫(
+        k ∘ (ρh) * (∇(ψ) ⋅ ∇(λφ)) -
+        k ∘ (ρh) * (1 - ε1) * (∇(ρh) ⋅ ∇(ψ)) ⋅ (∇(ρh) ⋅ ∇(λφ)) / (ε2 + ∇(ρh) ⋅ ∇(ρh))
+    )dΩ + lump(∫((m ∘ (ρh)) * (ψ * λφ))dΩ)
 
-    lᵥ(φ) = ∫(φ * (dF ∘ (ρh))) * dΩ
+    lᵥ(ψ) = ∫(ψ * (dF ∘ (ρh))) * dΩ
 
-    op = AffineFEOperator(aᵥ, lᵥ, Uλϕ, Vλϕ)
-    ψh = solve(op)
-    return ψh
+    op = AffineFEOperator(aᵥ, lᵥ, Uλφ, Vλφ)
+    λφ = solve(op)
+    return λφ
 end
 
-function sensitivity(P, Pf, Vλϕ, Uλϕ, ρh, ρth, dρth, ϕh, Ω, dΩ, Γ, dΓ, F, p::Int, q::Int, ε::Float64, ε1::Float64, ε2::Float64; write_vtk=false, vtk_prefix="test_sensitivity")
+function sensitivity(P, Pf, Vλφ, Uλφ, ρh, ρth, dρth, φh, Ω, dΩ, Γ, dΓ, F, p::Int, q::Int, ε::Float64, ε1::Float64, ε2::Float64; write_vtk=false, vtk_prefix="test_sensitivity")
     k(ρ) = (1 - ε) * (1.0 - ρ)^p + ε
     dk(ρ) = -p * (1 - ε) * (1.0 - ρ)^(p - 1)
     m(ρ) = ρ^p
     dm(ρ) = p * ρ^(p - 1)
     dF(ρ) = (-1) * q * (1 - ρ)^(q - 1)
 
-    ψh = adjoint(Vλϕ, Uλϕ, dΩ, ρh, p, q, ε, ε1, ε2)
+    λφ = adjoint(Vλφ, Uλφ, dΩ, ρh, p, q, ε, ε1, ε2)
 
-    l1(v) = ∫(dF ∘ (ρth) * ϕh * v)dΩ
+    l1(v) = ∫(dF ∘ (ρth) * φh * v)dΩ
     l1_v = assemble_vector(l1, Pf)
     wv1 = similar(l1_v)
     solve!(wv1, get_algebraic_operator(F), l1_v)
     wh1 = FEFunction(Pf, wv1)
     term1(δρ) = ∫(wh1 * δρ)dΩ
 
-    l2(v) = ∫(dk ∘ (ρth) * (∇(ϕh) ⋅ ∇(ψh)) * v * dρth)dΩ
+    l2(v) = ∫(dk ∘ (ρth) * (∇(φh) ⋅ ∇(λφ)) * v * dρth)dΩ
     l2_v = assemble_vector(l2, Pf)
     wv2 = similar(l2_v)
     solve!(wv2, get_algebraic_operator(F), l2_v)
     wh2 = FEFunction(Pf, wv2)
     term2(δρ) = ∫(wh2 * δρ)dΩ
 
-    l3(v) = ∫(dm ∘ (ρth) * ϕh * ψh * v * dρth)dΩ
+    l3(v) = ∫(dm ∘ (ρth) * φh * λφ * v * dρth)dΩ
     l3_v = assemble_vector(l3, Pf)
     wv3 = similar(l3_v)
     solve!(wv3, get_algebraic_operator(F), l3_v)
     wh3 = FEFunction(Pf, wv3)
     term3(δρ) = ∫(wh3 * δρ)dΩ
 
-    l4(v) = ∫(dm ∘ (ρth) * ψh * v * dρth)dΩ
+    l4(v) = ∫(dm ∘ (ρth) * λφ * v * dρth)dΩ
     l4_v = assemble_vector(l4, Pf)
     wv4 = similar(l4_v)
     solve!(wv4, get_algebraic_operator(F), l4_v)
@@ -271,7 +274,7 @@ function sensitivity(P, Pf, Vλϕ, Uλϕ, ρh, ρth, dρth, ϕh, Ω, dΩ, Γ, d�
     term4(δρ) = ∫((-1) * wh4 * δρ)dΩ
 
     n = get_normal_vector(Γ)
-    l5(v) = ∫((∇(ψh) ⋅ n) * v * dρth)dΓ
+    l5(v) = ∫((∇(λφ) ⋅ n) * v * dρth)dΓ
     l5_v = assemble_vector(l5, Pf)
     wv5 = similar(l5_v)
     solve!(wv5, get_algebraic_operator(F), l5_v)
@@ -341,19 +344,19 @@ function reproduce(; domain_case=:fig4, nc=nothing, order=1, p=8, q=8, ε=1.0e-8
     ρth = FEFunction(Pf, ρt)
     dρth = (ρ -> dT(ρ)) ∘ ρfh
 
-    Vϕ, Uϕ = set_indicator_function_spaces(Ω, ρth)
+    Vφ, Uφ = set_indicator_function_spaces(Ω, ρth)
 
-    ϕh = indicator_function(Vϕ, Uϕ, dΩ, ρth, p, ε, ε1, ε2)
+    φh = indicator_function(Vφ, Uφ, dΩ, ρth, p, ε, ε1, ε2)
     g(ρ) = (1 - ρ)^q
-    Vh = sum(∫((g ∘ (ρth)) * ϕh)dΩ)
+    Vh = sum(∫((g ∘ (ρth)) * φh)dΩ)
 
     DVδρ_v = nothing
 
     if write_vtk
         if domain_case == :fig10
-            Vλϕ, Uλϕ = set_adjoint_spaces(Ω)
+            Vλφ, Uλφ = set_adjoint_spaces(Ω)
             DVδρ_v = sensitivity(
-                P, Pf, Vλϕ, Uλϕ, ρh, ρth, dρth, ϕh, Ω, dΩ, Γ, dΓ, F,
+                P, Pf, Vλφ, Uλφ, ρh, ρth, dρth, φh, Ω, dΩ, Γ, dΓ, F,
                 p, q, ε, ε1, ε2;
                 write_vtk=true,
                 vtk_prefix=vtk_prefix
@@ -363,8 +366,8 @@ function reproduce(; domain_case=:fig4, nc=nothing, order=1, p=8, q=8, ε=1.0e-8
                 "ρh" => ρh,
                 "ρth" => ρth,
                 "grad(ρth)" => ∇(ρth),
-                "ϕh" => ϕh,
-                "Vev" => ((g ∘ (ρth)) * ϕh),
+                "φh" => φh,
+                "Vev" => ((g ∘ (ρth)) * φh),
             ]
 
             writevtk(
