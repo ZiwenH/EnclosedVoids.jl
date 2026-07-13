@@ -55,8 +55,10 @@ end
 function default_nc(domain_case::Symbol)
     if domain_case == :fig7
         return (200, 150)
-    elseif domain_case == :fig4 || domain_case == :fig5 || domain_case == :fig10
+    elseif domain_case == :fig4 || domain_case == :fig5
         return (100, 100)
+    elseif domain_case == :fig10
+        return (200, 200)
     else
         unsupported_domain_case_error(domain_case)
     end
