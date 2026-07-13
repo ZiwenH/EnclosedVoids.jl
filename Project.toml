@@ -1,7 +1,7 @@
 name = "EnclosedVoids"
 uuid = "c0405c5f-fdab-4069-94ef-efff15efdeb8"
 authors = ["Ziwen Hu <ziwen.hu@upc.edu>", "Alex Ferrer <alex.ferrer@upc.edu>", "David Herrero-Perez <david.herrero@upct.es>", "Juan Carlos Álvarez-Hostos <jchostos@cimec.unl.edu.ar>", "Javier Principe <javier.principe@upc.edu>"]
-version = "0.0.1"
+version = "0.1.0"
 
 [deps]
 Gridap = "56d4f2e9-7ea1-5844-9cf6-b9c51ca7ce8e"
